@@ -1,0 +1,119 @@
+@import "tailwindcss";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/600.css";
+@import "@fontsource/vt323/400.css";
+@import "@fontsource/press-start-2p/400.css";
+@import "@fontsource/silkscreen/400.css";
+
+:root {
+  --bg: #121212;
+  --bg-elevated: #181818;
+  --bg-surface: #242424;
+  --fg: #ffffff;
+  --fg-muted: #b3b3b3;
+  --accent: #1db954;
+  --accent-fg: #000000;
+  --accent-2: #1ed760;
+  --border: #2e2e2e;
+  --selection: rgba(29, 185, 84, 0.28);
+  --danger: #f15e6c;
+
+  --font-main: 'Inter', system-ui, sans-serif;
+  --font-size: 14px;
+  --line-height: 1.35;
+  --glass-opacity: 0.96;
+  --glass-blur: 12px;
+  --crt-scanline-opacity: 0.14;
+}
+
+::selection {
+  background: var(--selection);
+  color: var(--fg);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-main);
+  font-size: var(--font-size);
+  line-height: var(--line-height);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.theme-surface {
+  background-color: var(--bg-elevated);
+  border-color: var(--border);
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+.theme-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+/* Pixel Mode: Subtle */
+[data-pixel-mode="subtle"] .pixel-box {
+  border-radius: 4px !important;
+  border-width: 2px !important;
+  box-shadow: 2px 2px 0 var(--border);
+}
+
+/* Pixel Mode: Full (2px stepped retro chrome) */
+[data-pixel-mode="full"] .pixel-box,
+[data-pixel-mode="full"] button,
+[data-pixel-mode="full"] input,
+[data-pixel-mode="full"] select {
+  border-radius: 0 !important;
+}
+
+[data-pixel-mode="full"] .pixel-box {
+  border: 2px solid var(--border) !important;
+  box-shadow:
+    3px 3px 0 0 var(--bg),
+    3px 3px 0 2px var(--border);
+}
+
+[data-pixel-mode="full"] img,
+[data-pixel-mode="full"] canvas {
+  image-rendering: pixelated;
+}
+
+/* CRT Overlay */
+.crt-scanlines {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, var(--crt-scanline-opacity)) 3px,
+    rgba(0, 0, 0, var(--crt-scanline-opacity)) 4px
+  );
+}
+
+.crt-vignette {
+  background: radial-gradient(
+    circle at center,
+    rgba(0, 0, 0, 0) 58%,
+    rgba(0, 0, 0, 0.45) 100%
+  );
+}
+
+.crt-phosphor {
+  box-shadow: inset 0 0 60px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

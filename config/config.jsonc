@@ -1,0 +1,63 @@
+// MySpotify Configuration (JSONC — comments are supported!)
+// Edit this file directly for <300ms live hot-reload, or use Settings (Ctrl+,).
+{
+  "version": 1,
+  "libraryFolders": [],
+  "appearance": {
+    "theme": "spotify-dark",
+    "fontFamily": "Inter",
+    "fontSize": 14,
+    "lineHeight": 1.35,
+    "pixelMode": "off",
+    "opacity": 0.96,
+    "blur": true,
+    "particlesEnabled": false,
+    "reducedMotion": false,
+    "crtEffect": {
+      "enabled": false,
+      "scanlineOpacity": 0.14,
+      "vignette": true,
+      "phosphorGlow": false
+    },
+    "customOverrides": {}
+  },
+  "companion": {
+    "enabled": true,
+    "characterId": "bit-neko",
+    "position": "bottom-right",
+    "scale": 2,
+    "opacity": 0.92
+  },
+  "shortcuts": [
+    {
+      "id": "command-palette",
+      "label": "Command Palette",
+      "keybinding": "Ctrl+K"
+    },
+    {
+      "id": "instant-search",
+      "label": "Instant Search",
+      "keybinding": "Ctrl+P"
+    },
+    {
+      "id": "open-settings",
+      "label": "Settings & Theme Editor",
+      "keybinding": "Ctrl+,"
+    },
+    {
+      "id": "toggle-play",
+      "label": "Play / Pause",
+      "keybinding": "Space"
+    },
+    {
+      "id": "toggle-lyrics",
+      "label": "Toggle Lyrics",
+      "keybinding": "L"
+    },
+    {
+      "id": "toggle-queue",
+      "label": "Toggle Queue",
+      "keybinding": "Q"
+    }
+  ]
+}

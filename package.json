@@ -1,0 +1,18 @@
+{
+  "name": "my-spotify",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c cyan,magenta \"npm run dev -w @my-spotify/server\" \"npm run dev -w @my-spotify/web\"",
+    "build": "npm run build -w @my-spotify/shared && npm run build -w @my-spotify/server && npm run build -w @my-spotify/web",
+    "typecheck": "npm run typecheck -w @my-spotify/shared && npm run typecheck -w @my-spotify/server && npm run typecheck -w @my-spotify/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  }
+}
