@@ -1,0 +1,25 @@
+{
+  "id": "bit-neko",
+  "name": "Bit-Neko",
+  "frameWidth": 32,
+  "frameHeight": 32,
+  "fps": 10,
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 6
+    },
+    "playing": {
+      "row": 1,
+      "frames": 6
+    },
+    "success": {
+      "row": 2,
+      "frames": 8
+    },
+    "error": {
+      "row": 3,
+      "frames": 8
+    }
+  }
+}

@@ -6,6 +6,7 @@ import {
   ThemeSpecSchema,
   type AppConfig,
   type AppearanceConfig,
+  type CompanionConfig,
   type FontFamily,
   type PixelMode,
   type ShortcutBinding,
@@ -49,6 +50,7 @@ interface ThemeState {
   updateShortcuts: (shortcuts: ShortcutBinding[]) => void;
   updateLibraryFolders: (folders: string[]) => void;
   updateApiKeys: (apiKeys: Partial<AppConfig['apiKeys']>) => void;
+  updateCompanion: (companion: Partial<CompanionConfig>) => void;
   applyDynamicCover: (coverUrl: string | null | undefined) => Promise<void>;
 }
 
@@ -292,6 +294,13 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     const nextConfig: AppConfig = { ...get().config, apiKeys: nextKeys };
     set({ config: nextConfig });
     void persistConfigToServer(nextConfig, { apiKeys: nextKeys });
+  },
+
+  updateCompanion: (partial) => {
+    const nextCompanion = { ...get().config.companion, ...partial };
+    const nextConfig: AppConfig = { ...get().config, companion: nextCompanion };
+    set({ config: nextConfig });
+    void persistConfigToServer(nextConfig, { companion: nextCompanion });
   },
 
   applyDynamicCover: async (coverUrl) => {

@@ -37,6 +37,9 @@ import { useOfflineStore } from './stores/useOfflineStore';
 import { useMediaSession } from './hooks/useMediaSession';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { CrtOverlay } from './components/CrtOverlay';
+import { ParticleOverlay } from './components/ParticleOverlay';
+import { CompanionCanvas } from './components/CompanionCanvas';
+import { ToastContainer } from './components/ToastContainer';
 import { ThemeQuickSwitcher } from './components/ThemeQuickSwitcher';
 import { CommandPalette } from './components/CommandPalette';
 import { InstantSearchModal } from './components/InstantSearchModal';
@@ -230,6 +233,9 @@ export function App() {
       style={{ backgroundColor: 'var(--bg)', color: 'var(--fg)' }}
     >
       <CrtOverlay />
+      <ParticleOverlay />
+      <CompanionCanvas />
+      <ToastContainer />
 
       {(configError || playerError) && (
         <div

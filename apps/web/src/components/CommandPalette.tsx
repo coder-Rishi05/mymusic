@@ -107,6 +107,12 @@ export function CommandPalette({
           }),
       },
       {
+        id: 'toggle-particles',
+        label: `${config.appearance.particlesEnabled ? 'Disable' : 'Enable'} Theme Particles`,
+        category: 'Appearance',
+        run: () => updateAppearance({ particlesEnabled: !config.appearance.particlesEnabled }),
+      },
+      {
         id: 'pixel-off',
         label: 'Pixel Mode: Off',
         category: 'Appearance',

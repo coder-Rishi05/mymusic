@@ -6,6 +6,8 @@ import { libraryRoutes } from './routes/library.js';
 import { playlistRoutes } from './routes/playlists.js';
 import { likesAndHistoryRoutes } from './routes/likesAndHistory.js';
 import { catalogRoutes } from './routes/catalog.js';
+import { spriteRoutes } from './routes/sprites.js';
+import { networkRoutes } from './routes/network.js';
 import { configService } from './services/configService.js';
 import { localScannerService } from './services/localScannerService.js';
 
@@ -30,6 +32,8 @@ await app.register(libraryRoutes);
 await app.register(playlistRoutes);
 await app.register(likesAndHistoryRoutes);
 await app.register(catalogRoutes);
+await app.register(spriteRoutes);
+await app.register(networkRoutes);
 
 const shutdown = async () => {
   localScannerService.close();
