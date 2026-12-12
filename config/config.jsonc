@@ -3,6 +3,10 @@
 {
   "version": 1,
   "libraryFolders": [],
+  "apiKeys": {
+    "jamendoClientId": "",
+    "youtubeApiKey": "484294721018-sriup7aol97mhomssu3vj9k86i59f9ks.apps.googleusercontent.com"
+  },
   "appearance": {
     "theme": "spotify-dark",
     "fontFamily": "Inter",

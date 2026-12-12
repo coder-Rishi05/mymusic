@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const AudioSourceSchema = z.enum(['local', 'jamendo', 'audius', 'youtube']);
+export const AudioSourceSchema = z.enum(['local', 'audius', 'archive', 'jamendo', 'youtube']);
 export type AudioSource = z.infer<typeof AudioSourceSchema>;
 
 export const TrackSchema = z.object({

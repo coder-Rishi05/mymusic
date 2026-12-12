@@ -1,13 +1,72 @@
-import type { FastifyInstance } from 'fastify';
+import { Readable } from 'node:stream';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { TrackSchema } from '@my-spotify/shared';
 import { sqlite } from '../db/index.js';
 import {
   fetchSyncedLyrics,
+  getAudiusHost,
+  searchArchive,
   searchAudius,
   searchJamendo,
   searchYouTube,
 } from '../services/catalogService.js';
 import { mapTrackRow, type DbTrackRow } from '../utils/trackMapper.js';
+
+function isPublicMediaUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host.startsWith('169.254.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function proxyAudioResponse(
+  targetUrl: string,
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const headers: Record<string, string> = {};
+  if (typeof request.headers.range === 'string') {
+    headers.Range = request.headers.range;
+  }
+
+  const upstream = await fetch(targetUrl, {
+    headers,
+    redirect: 'follow',
+    signal: AbortSignal.timeout(20_000),
+  });
+
+  if (!upstream.ok && upstream.status !== 206) {
+    return reply.code(upstream.status).send({ error: `Upstream returned ${upstream.status}` });
+  }
+
+  reply.code(upstream.status);
+  reply.header('Content-Type', upstream.headers.get('content-type') || 'audio/mpeg');
+  reply.header('Accept-Ranges', upstream.headers.get('accept-ranges') || 'bytes');
+  const contentLength = upstream.headers.get('content-length');
+  if (contentLength) reply.header('Content-Length', contentLength);
+  const contentRange = upstream.headers.get('content-range');
+  if (contentRange) reply.header('Content-Range', contentRange);
+
+  if (!upstream.body) {
+    return reply.send();
+  }
+  return reply.send(Readable.fromWeb(upstream.body as unknown as import('node:stream/web').ReadableStream));
+}
 
 function buildFtsQuery(raw: string): string {
   const tokens = raw
@@ -19,6 +78,21 @@ function buildFtsQuery(raw: string): string {
 }
 
 export async function catalogRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/api/stream-external/audius/:externalId', async (request, reply) => {
+    const { externalId } = request.params as { externalId: string };
+    const host = await getAudiusHost();
+    const targetUrl = `${host}/v1/tracks/${encodeURIComponent(externalId)}/stream?app_name=MySpotify`;
+    return proxyAudioResponse(targetUrl, request, reply);
+  });
+
+  app.get('/api/proxy-stream', async (request, reply) => {
+    const { url } = request.query as { url?: string };
+    if (!url || !isPublicMediaUrl(url)) {
+      return reply.code(400).send({ error: 'Valid public stream URL required' });
+    }
+    return proxyAudioResponse(url, request, reply);
+  });
+
   app.get('/api/search', async (request) => {
     const query = request.query as { q?: string; source?: string };
     const q = (query.q ?? '').trim();
@@ -47,8 +121,9 @@ export async function catalogRoutes(app: FastifyInstance): Promise<void> {
       }
     }
 
-    const [audius, jamendo, youtube] = await Promise.all([
+    const [audius, archive, jamendo, youtube] = await Promise.all([
       source === 'all' || source === 'audius' ? searchAudius(q, 20) : Promise.resolve([]),
+      source === 'all' || source === 'archive' ? searchArchive(q, 10) : Promise.resolve([]),
       source === 'all' || source === 'jamendo'
         ? searchJamendo(q, 20)
         : Promise.resolve({ tracks: [], configured: true }),
@@ -60,10 +135,12 @@ export async function catalogRoutes(app: FastifyInstance): Promise<void> {
     return {
       local,
       audius,
+      archive,
       jamendo: jamendo.tracks,
       youtube: youtube.tracks,
       configured: {
         audius: true,
+        archive: true,
         jamendo: jamendo.configured,
         youtube: youtube.configured,
       },

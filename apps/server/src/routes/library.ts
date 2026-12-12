@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -78,16 +79,25 @@ export async function libraryRoutes(app: FastifyInstance): Promise<void> {
     const bodySchema = z.object({
       folders: z.array(z.string()).optional(),
       addFolders: z.array(z.string()).optional(),
+      useDefaultMusicFolder: z.boolean().optional(),
     });
     const parsed = bodySchema.safeParse(request.body ?? {});
     if (!parsed.success) {
       return reply.code(400).send({ error: 'Invalid scan request body' });
     }
 
-    if (parsed.data.addFolders && parsed.data.addFolders.length > 0) {
+    const extraFolders = [...(parsed.data.addFolders ?? [])];
+    if (parsed.data.useDefaultMusicFolder) {
+      const defaultMusicDir = path.join(os.homedir(), 'Music');
+      if (fs.existsSync(defaultMusicDir)) {
+        extraFolders.push(defaultMusicDir);
+      }
+    }
+
+    if (extraFolders.length > 0) {
       const existing = configService.getConfig().libraryFolders;
       const merged = Array.from(
-        new Set([...existing, ...parsed.data.addFolders.map((f) => path.resolve(f))])
+        new Set([...existing, ...extraFolders.map((f) => path.resolve(f))])
       );
       configService.updateConfig({ libraryFolders: merged });
     }

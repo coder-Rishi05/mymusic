@@ -8,8 +8,9 @@
   ],
   "scripts": {
     "dev": "concurrently -n server,web -c cyan,magenta \"npm run dev -w @my-spotify/server\" \"npm run dev -w @my-spotify/web\"",
-    "build": "npm run build -w @my-spotify/shared && npm run build -w @my-spotify/server && npm run build -w @my-spotify/web",
-    "typecheck": "npm run typecheck -w @my-spotify/shared && npm run typecheck -w @my-spotify/server && npm run typecheck -w @my-spotify/web"
+    "desktop": "npm run build -w @my-spotify/shared && npm run build -w @my-spotify/server && npm run build -w @my-spotify/web && npm run start -w @my-spotify/desktop",
+    "build": "npm run build -w @my-spotify/shared && npm run build -w @my-spotify/server && npm run build -w @my-spotify/web && npm run build -w @my-spotify/desktop",
+    "typecheck": "npm run typecheck -w @my-spotify/shared && npm run typecheck -w @my-spotify/server && npm run typecheck -w @my-spotify/web && npm run typecheck -w @my-spotify/desktop"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

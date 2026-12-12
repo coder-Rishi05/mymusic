@@ -28,6 +28,7 @@ import {
   BarChart3,
   Mic2,
   Sliders,
+  ChevronUp,
 } from 'lucide-react';
 import { useThemeStore } from './stores/useThemeStore';
 import { usePlayerStore } from './stores/usePlayerStore';
@@ -41,6 +42,7 @@ import { ParticleOverlay } from './components/ParticleOverlay';
 import { CompanionCanvas } from './components/CompanionCanvas';
 import { ToastContainer } from './components/ToastContainer';
 import { ThemeQuickSwitcher } from './components/ThemeQuickSwitcher';
+import { MacTitleBar } from './components/MacTitleBar';
 import { CommandPalette } from './components/CommandPalette';
 import { InstantSearchModal } from './components/InstantSearchModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -70,13 +72,16 @@ export function App() {
   const { init, config, themes, configError, applyDynamicCover } = useThemeStore();
   const {
     tracks,
+    trendingTracks,
     loading,
     scanning,
     searchQuery,
     scanSummary,
     fetchTracks,
+    fetchTrending,
     setSearchQuery,
     scanLibrary,
+    scanDefaultMusicFolder,
   } = useLibraryStore();
 
   const {
@@ -125,6 +130,7 @@ export function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [instantSearchOpen, setInstantSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'appearance' | 'companion' | 'library' | 'shortcuts'>('appearance');
   const [studioOpen, setStudioOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<StudioTab>('queue');
   const [nowPlayingOpen, setNowPlayingOpen] = useState(false);
@@ -132,13 +138,15 @@ export function App() {
   const [folderInput, setFolderInput] = useState('');
   const [creatingPlaylist, setCreatingPlaylist] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [desktopState, setDesktopState] = useState({ isMaximized: false, isMiniPlayer: false });
 
   useEffect(() => {
     void init();
     void fetchTracks();
+    void fetchTrending();
     void fetchAll();
     void initOffline();
-  }, [init, fetchTracks, fetchAll, initOffline]);
+  }, [init, fetchTracks, fetchTrending, fetchAll, initOffline]);
 
   useEffect(() => {
     void applyDynamicCover(currentTrack?.coverUrl);
@@ -149,6 +157,22 @@ export function App() {
       void recordHistory(currentTrack.id, 1);
     }
   }, [currentTrack?.id, isPlaying, recordHistory]);
+
+  useEffect(() => {
+    const bridge = window.myspotifyDesktop;
+    if (!bridge?.isElectron) return;
+    void bridge.getState().then(setDesktopState);
+    const unsubState = bridge.onWindowStateChange(setDesktopState);
+    const unsubMedia = bridge.onMediaKey((action) => {
+      if (action === 'play-pause') void togglePlay();
+      else if (action === 'next') void playNext(false);
+      else if (action === 'prev') void playPrev();
+    });
+    return () => {
+      unsubState();
+      unsubMedia();
+    };
+  }, [togglePlay, playNext, playPrev]);
 
   const openStudioTab = (tab: StudioTab) => {
     if (studioOpen && studioTab === tab) {
@@ -210,7 +234,9 @@ export function App() {
         ? activePlaylistTracks
         : view.kind === 'library' && view.offlineOnly
           ? offlineTracks
-          : tracks;
+          : view.kind === 'home' && tracks.length === 0 && !searchQuery.trim()
+            ? trendingTracks
+            : tracks;
 
   const viewTitle =
     view.kind === 'search'
@@ -227,15 +253,81 @@ export function App() {
               ? activePlaylist?.name ?? 'Playlist'
               : 'Good Evening';
 
+  const isElectron = Boolean(window.myspotifyDesktop?.isElectron);
+
+  if (isElectron && desktopState.isMiniPlayer) {
+    return (
+      <div
+        className="flex h-full flex-col overflow-hidden rounded-[12px] border"
+        style={{ backgroundColor: 'var(--bg)', color: 'var(--fg)', borderColor: 'var(--border)' }}
+      >
+        <CrtOverlay />
+        <MacTitleBar isMiniPlayer={true} isMaximized={false} />
+        <div className="flex flex-1 items-center justify-between gap-3 px-3 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <div
+              className="pixel-box flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg"
+              style={{ backgroundColor: 'var(--bg-surface)' }}
+            >
+              {currentTrack?.coverUrl ? (
+                <img
+                  src={currentTrack.coverUrl}
+                  alt={currentTrack.title}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <Music2 className="h-5 w-5" style={{ color: 'var(--accent)' }} />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="truncate text-xs font-bold">
+                {currentTrack?.title ?? 'MySpotify Ready'}
+              </div>
+              <div className="truncate text-[11px]" style={{ color: 'var(--fg-muted)' }}>
+                {currentTrack?.artist ?? activeTheme}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button onClick={() => void playPrev()} className="p-1" style={{ color: 'var(--fg-muted)' }}>
+              <SkipBack className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => void togglePlay()}
+              className="pixel-box flex h-9 w-9 items-center justify-center rounded-full"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+            >
+              {isPlaying ? (
+                <Pause className="h-4 w-4 fill-current" />
+              ) : (
+                <Play className="h-4 w-4 fill-current" />
+              )}
+            </button>
+            <button onClick={() => void playNext(false)} className="p-1" style={{ color: 'var(--fg-muted)' }}>
+              <SkipForward className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
-      className="flex h-full flex-col overflow-hidden"
-      style={{ backgroundColor: 'var(--bg)', color: 'var(--fg)' }}
+      className={`flex h-full flex-col overflow-hidden ${
+        isElectron && !desktopState.isMaximized ? 'rounded-[12px] border' : ''
+      }`}
+      style={{ backgroundColor: 'var(--bg)', color: 'var(--fg)', borderColor: 'var(--border)' }}
     >
       <CrtOverlay />
       <ParticleOverlay />
       <CompanionCanvas />
       <ToastContainer />
+      <MacTitleBar
+        isMiniPlayer={desktopState.isMiniPlayer}
+        isMaximized={desktopState.isMaximized}
+      />
 
       {(configError || playerError) && (
         <div
@@ -524,7 +616,12 @@ export function App() {
             </header>
 
             {view.kind === 'search' ? (
-              <SearchCatalogView />
+              <SearchCatalogView
+                onOpenSettings={() => {
+                  setSettingsTab('library');
+                  setSettingsOpen(true);
+                }}
+              />
             ) : view.kind === 'stats' ? (
               <StatsView />
             ) : (
@@ -644,7 +741,30 @@ export function App() {
                         <FolderPlus className="h-3.5 w-3.5" />
                         <span>Add &amp; Scan</span>
                       </button>
+                      <button
+                        type="button"
+                        disabled={scanning}
+                        onClick={() => void scanDefaultMusicFolder()}
+                        className="pixel-box rounded-lg border px-2.5 py-2 text-xs font-semibold"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border)',
+                          color: 'var(--fg)',
+                        }}
+                        title="Auto-scan your OS Music folder"
+                      >
+                        My Music
+                      </button>
                     </form>
+                  </div>
+                )}
+
+                {view.kind === 'home' && tracks.length === 0 && trendingTracks.length > 0 && (
+                  <div className="mb-2 flex items-center justify-between text-xs">
+                    <span className="font-semibold uppercase tracking-wider" style={{ color: 'var(--fg-muted)' }}>
+                      Trending Ad-Free Music (Audius — Ready to Play)
+                    </span>
+                    <span style={{ color: 'var(--accent)' }}>{trendingTracks.length} tracks</span>
                   </div>
                 )}
 
@@ -773,7 +893,13 @@ export function App() {
                 <SkipBack className="h-4 w-4" />
               </button>
               <button
-                onClick={() => void togglePlay()}
+                onClick={() => {
+                  if (!currentTrack && displayedTracks[0]) {
+                    void playTrack(displayedTracks[0], displayedTracks);
+                  } else {
+                    void togglePlay();
+                  }
+                }}
                 className="pixel-box flex h-8 w-8 items-center justify-center rounded-full transition hover:scale-105"
                 style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
                 aria-label={isPlaying ? 'Pause' : 'Play'}
@@ -792,6 +918,16 @@ export function App() {
               >
                 <SkipForward className="h-4 w-4" />
               </button>
+              {currentTrack && (
+                <button
+                  onClick={() => setNowPlayingOpen(true)}
+                  className="p-1 md:hidden"
+                  style={{ color: 'var(--fg-muted)' }}
+                  aria-label="Expand player"
+                >
+                  <ChevronUp className="h-4 w-4" />
+                </button>
+              )}
               <button
                 onClick={cycleRepeat}
                 className="hidden p-1 sm:block"
@@ -919,7 +1055,14 @@ export function App() {
         open={instantSearchOpen}
         onClose={() => setInstantSearchOpen(false)}
       />
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsModal
+        open={settingsOpen}
+        initialTab={settingsTab}
+        onClose={() => {
+          setSettingsOpen(false);
+          setSettingsTab('appearance');
+        }}
+      />
       <NowPlayingSheet open={nowPlayingOpen} onClose={() => setNowPlayingOpen(false)} />
     </div>
   );

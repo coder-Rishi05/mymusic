@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Globe, Search } from 'lucide-react';
+import { ExternalLink, Globe, KeyRound, Search } from 'lucide-react';
 import type { AudioSource, Track } from '@my-spotify/shared';
 import { usePlaylistStore } from '../stores/usePlaylistStore';
 import { VirtualizedTrackList } from './VirtualizedTrackList';
@@ -7,16 +7,22 @@ import { VirtualizedTrackList } from './VirtualizedTrackList';
 interface SearchResponse {
   local: Track[];
   audius: Track[];
+  archive: Track[];
   jamendo: Track[];
   youtube: Track[];
   configured: {
     audius: boolean;
+    archive: boolean;
     jamendo: boolean;
     youtube: boolean;
   };
 }
 
-export function SearchCatalogView() {
+interface SearchCatalogViewProps {
+  onOpenSettings: () => void;
+}
+
+export function SearchCatalogView({ onOpenSettings }: SearchCatalogViewProps) {
   const { playlists } = usePlaylistStore();
   const [query, setQuery] = useState('');
   const [source, setSource] = useState<'all' | AudioSource>('all');
@@ -24,9 +30,10 @@ export function SearchCatalogView() {
   const [data, setData] = useState<SearchResponse>({
     local: [],
     audius: [],
+    archive: [],
     jamendo: [],
     youtube: [],
-    configured: { audius: true, jamendo: false, youtube: false },
+    configured: { audius: true, archive: true, jamendo: false, youtube: false },
   });
 
   useEffect(() => {
@@ -59,11 +66,19 @@ export function SearchCatalogView() {
       ? data.local
       : source === 'audius'
         ? data.audius
-        : source === 'jamendo'
-          ? data.jamendo
-          : source === 'youtube'
-            ? data.youtube
-            : [...data.local, ...data.audius, ...data.jamendo, ...data.youtube];
+        : source === 'archive'
+          ? data.archive
+          : source === 'jamendo'
+            ? data.jamendo
+            : source === 'youtube'
+              ? data.youtube
+              : [
+                  ...data.local,
+                  ...data.audius,
+                  ...data.archive,
+                  ...data.jamendo,
+                  ...data.youtube,
+                ];
 
   return (
     <div className="space-y-4">
@@ -76,7 +91,7 @@ export function SearchCatalogView() {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search Local, Audius (Ad-Free), Jamendo (CC), and YouTube..."
+          placeholder="Search Local, Audius, Archive.org, Jamendo, or paste a YouTube URL..."
           className="pixel-box w-full rounded-lg border py-2.5 pl-9 pr-3 text-xs outline-none"
           style={{
             backgroundColor: 'var(--bg-surface)',
@@ -92,6 +107,7 @@ export function SearchCatalogView() {
             ['all', 'All Sources'],
             ['local', 'Local'],
             ['audius', 'Audius (Ad-Free)'],
+            ['archive', 'Archive.org (Ad-Free)'],
             ['jamendo', 'Jamendo (CC)'],
             ['youtube', 'YouTube (Official)'],
           ] as const
@@ -117,15 +133,77 @@ export function SearchCatalogView() {
         )}
       </div>
 
-      {((source === 'jamendo' && !data.configured.jamendo) ||
-        (source === 'youtube' && !data.configured.youtube)) && (
+      {source === 'jamendo' && !data.configured.jamendo && (
         <div
-          className="pixel-box rounded-lg border p-3 text-xs"
-          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border)', color: 'var(--fg-muted)' }}
+          className="pixel-box flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-xs"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border)',
+            color: 'var(--fg-muted)',
+          }}
         >
-          {source === 'jamendo'
-            ? 'Add a Jamendo Client ID in Settings → Library & Integrations to enable Jamendo search.'
-            : 'Add a YouTube Data API v3 Key in Settings → Library & Integrations to search YouTube.'}
+          <div className="space-y-0.5">
+            <div className="font-semibold" style={{ color: 'var(--fg)' }}>
+              Jamendo Client ID Required
+            </div>
+            <div>
+              Get a free Client ID in 1 min at{' '}
+              <a
+                href="https://devportal.jamendo.com"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 underline"
+                style={{ color: 'var(--accent)' }}
+              >
+                devportal.jamendo.com <ExternalLink className="h-3 w-3" />
+              </a>{' '}
+              and paste it in Settings.
+            </div>
+          </div>
+          <button
+            onClick={onOpenSettings}
+            className="pixel-box flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+          >
+            <KeyRound className="h-3.5 w-3.5" /> Add Key in Settings
+          </button>
+        </div>
+      )}
+
+      {source === 'youtube' && !data.configured.youtube && (
+        <div
+          className="pixel-box flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-xs"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border)',
+            color: 'var(--fg-muted)',
+          }}
+        >
+          <div className="space-y-0.5">
+            <div className="font-semibold" style={{ color: 'var(--fg)' }}>
+              Paste a YouTube Link (No Key Needed) or Add API Key for Search
+            </div>
+            <div>
+              Paste any <code>youtube.com/watch?v=...</code> or <code>youtu.be/...</code> URL in the search bar above to play immediately, or get a free key at{' '}
+              <a
+                href="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 underline"
+                style={{ color: 'var(--accent)' }}
+              >
+                Google Cloud Console <ExternalLink className="h-3 w-3" />
+              </a>
+              .
+            </div>
+          </div>
+          <button
+            onClick={onOpenSettings}
+            className="pixel-box flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+          >
+            <KeyRound className="h-3.5 w-3.5" /> Add API Key
+          </button>
         </div>
       )}
 

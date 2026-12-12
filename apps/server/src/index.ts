@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import './db/index.js';
@@ -34,6 +36,37 @@ await app.register(likesAndHistoryRoutes);
 await app.register(catalogRoutes);
 await app.register(spriteRoutes);
 await app.register(networkRoutes);
+
+// Optional static serving for standalone Electron desktop production mode
+const WEB_DIST = path.resolve(process.cwd(), '../web/dist');
+if (process.env.SERVE_STATIC === '1' && fs.existsSync(path.join(WEB_DIST, 'index.html'))) {
+  const MIME: Record<string, string> = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+    '.json': 'application/json',
+    '.webmanifest': 'application/manifest+json',
+  };
+
+  app.setNotFoundHandler(async (request, reply) => {
+    if (request.url.startsWith('/api/')) {
+      return reply.code(404).send({ error: 'Not found' });
+    }
+    const cleanPath = request.url.split('?')[0].replace(/^\/+/, '');
+    const candidate = path.resolve(WEB_DIST, cleanPath);
+    if (candidate.startsWith(WEB_DIST) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      const ext = path.extname(candidate).toLowerCase();
+      reply.header('Content-Type', MIME[ext] ?? 'application/octet-stream');
+      return reply.send(fs.createReadStream(candidate));
+    }
+    reply.header('Content-Type', 'text/html; charset=utf-8');
+    return reply.send(fs.createReadStream(path.join(WEB_DIST, 'index.html')));
+  });
+}
 
 const shutdown = async () => {
   localScannerService.close();

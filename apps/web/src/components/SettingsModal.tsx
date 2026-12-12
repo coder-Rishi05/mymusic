@@ -28,10 +28,11 @@ const POSITIONS: CompanionPosition[] = ['bottom-right', 'bottom-left', 'top-righ
 
 interface SettingsModalProps {
   open: boolean;
+  initialTab?: 'appearance' | 'companion' | 'library' | 'shortcuts';
   onClose: () => void;
 }
 
-export function SettingsModal({ open, onClose }: SettingsModalProps) {
+export function SettingsModal({ open, initialTab, onClose }: SettingsModalProps) {
   const {
     config,
     themes,
@@ -72,6 +73,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
 
   useEffect(() => {
     if (!open) return;
+    if (initialTab) setTab(initialTab);
     fetch('/api/sprites')
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { sprites?: SpriteManifestClient[] } | null) => {

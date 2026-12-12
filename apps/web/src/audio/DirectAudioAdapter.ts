@@ -134,6 +134,10 @@ export class DirectAudioAdapter implements PlaybackEngine {
     if (offlineUrl) {
       this.activeObjectUrl = offlineUrl;
       this.audio.src = offlineUrl;
+    } else if (track.source === 'audius' && track.externalId) {
+      this.audio.src = `/api/stream-external/audius/${encodeURIComponent(track.externalId)}`;
+    } else if (track.streamUrl && track.streamUrl.startsWith('http')) {
+      this.audio.src = `/api/proxy-stream?url=${encodeURIComponent(track.streamUrl)}`;
     } else {
       this.audio.src = track.streamUrl || `/api/stream/${track.id}`;
     }

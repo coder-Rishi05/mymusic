@@ -4,7 +4,7 @@ import { configService } from './configService.js';
 let cachedAudiusHost: string | null = null;
 let cachedAudiusHostAt = 0;
 
-async function getAudiusHost(): Promise<string> {
+export async function getAudiusHost(): Promise<string> {
   if (cachedAudiusHost && Date.now() - cachedAudiusHostAt < 10 * 60_000) {
     return cachedAudiusHost;
   }
@@ -54,7 +54,7 @@ export async function searchAudius(query: string, limit = 20): Promise<Track[]> 
       genre: item.genre ?? null,
       durationSec: Number(item.duration ?? 0),
       coverUrl: item.artwork?.['480x480'] || item.artwork?.['150x150'] || null,
-      streamUrl: `${host}/v1/tracks/${item.id}/stream?app_name=MySpotify`,
+      streamUrl: `/api/stream-external/audius/${encodeURIComponent(item.id)}`,
       downloadable: true,
     }));
   } catch {
@@ -110,12 +110,147 @@ export async function searchJamendo(
       genre: 'Creative Commons',
       durationSec: Number(item.duration ?? 0),
       coverUrl: item.album_image || item.image || null,
-      streamUrl: item.audio || null,
+      streamUrl: item.audio ? `/api/proxy-stream?url=${encodeURIComponent(item.audio)}` : null,
       downloadable: Boolean(item.audiodownload_allowed ?? true),
     }));
     return { tracks, configured: true };
   } catch {
     return { tracks: [], configured: true };
+  }
+}
+
+interface ArchiveDoc {
+  identifier: string;
+  title?: string;
+  creator?: string | string[];
+}
+
+interface ArchiveFile {
+  name?: string;
+  format?: string;
+  length?: string;
+}
+
+function parseDurationStr(raw?: string): number {
+  if (!raw) return 0;
+  if (/^\d+(\.\d+)?$/.test(raw)) return Math.round(Number(raw));
+  const parts = raw.split(':').map(Number);
+  if (parts.some((n) => Number.isNaN(n))) return 0;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return 0;
+}
+
+export async function searchArchive(query: string, limit = 10): Promise<Track[]> {
+  try {
+    const qExpr = query.trim()
+      ? `mediatype:audio AND (${query.trim().replace(/[^\w\s-]/g, ' ')})`
+      : 'mediatype:audio AND (music OR lofi OR instrumental)';
+    const searchUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(
+      qExpr,
+    )}&fl[]=identifier,title,creator&sort[]=downloads+desc&rows=${limit}&output=json`;
+
+    const res = await fetch(searchUrl, { signal: AbortSignal.timeout(7000) });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { response?: { docs?: ArchiveDoc[] } };
+    const docs = json.response?.docs ?? [];
+
+    const resolved = await Promise.all(
+      docs.slice(0, 8).map(async (doc): Promise<Track | null> => {
+        try {
+          const metaRes = await fetch(
+            `https://archive.org/metadata/${encodeURIComponent(doc.identifier)}/files`,
+            { signal: AbortSignal.timeout(5000) },
+          );
+          if (!metaRes.ok) return null;
+          const metaJson = (await metaRes.json()) as { result?: ArchiveFile[] };
+          const files = metaJson.result ?? [];
+          const mp3 =
+            files.find((f) => f.name && f.name.toLowerCase().endsWith('.mp3')) ??
+            files.find((f) => f.name && f.name.toLowerCase().endsWith('.ogg'));
+          if (!mp3?.name) return null;
+
+          const directAudio = `https://archive.org/download/${encodeURIComponent(doc.identifier)}/${encodeURIComponent(mp3.name).replace(/%2F/g, '/')}`;
+          const artist = Array.isArray(doc.creator)
+            ? doc.creator.join(', ')
+            : doc.creator || 'Internet Archive';
+
+          return {
+            id: `archive_${doc.identifier}`,
+            source: 'archive',
+            externalId: doc.identifier,
+            title: doc.title || doc.identifier,
+            artist,
+            album: 'Internet Archive Audio',
+            genre: 'Open Audio',
+            durationSec: parseDurationStr(mp3.length),
+            coverUrl: `https://archive.org/services/img/${encodeURIComponent(doc.identifier)}`,
+            streamUrl: `/api/proxy-stream?url=${encodeURIComponent(directAudio)}`,
+            downloadable: true,
+          };
+        } catch {
+          return null;
+        }
+      }),
+    );
+
+    return resolved.filter((t): t is Track => Boolean(t));
+  } catch {
+    return [];
+  }
+}
+
+function extractYouTubeVideoId(input: string): string | null {
+  const trimmed = input.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  try {
+    const url = new URL(trimmed);
+    if (url.hostname.includes('youtu.be')) {
+      const id = url.pathname.replace(/^\/+/, '').slice(0, 11);
+      return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+    }
+    if (url.hostname.includes('youtube.com')) {
+      const v = url.searchParams.get('v');
+      if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+      const shortsMatch = /\/shorts\/([a-zA-Z0-9_-]{11})/.exec(url.pathname);
+      if (shortsMatch) return shortsMatch[1];
+    }
+  } catch {
+    // Not a URL
+  }
+  return null;
+}
+
+export async function resolveYouTubeByUrl(query: string): Promise<Track | null> {
+  const videoId = extractYouTubeVideoId(query);
+  if (!videoId) return null;
+  try {
+    const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+    const res = await fetch(
+      `https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`,
+      { signal: AbortSignal.timeout(5000) },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      title?: string;
+      author_name?: string;
+      thumbnail_url?: string;
+    };
+    return {
+      id: `youtube_${videoId}`,
+      source: 'youtube',
+      externalId: videoId,
+      title: data.title || `YouTube Video (${videoId})`,
+      artist: data.author_name || 'YouTube',
+      album: 'YouTube Catalog',
+      genre: null,
+      durationSec: 0,
+      coverUrl: data.thumbnail_url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      streamUrl: null,
+      downloadable: false,
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -132,8 +267,14 @@ export async function searchYouTube(
   query: string,
   limit = 15,
 ): Promise<{ tracks: Track[]; configured: boolean }> {
+  // Always support direct YouTube URL / Video ID paste via official oEmbed (no API key needed)
+  const oembedTrack = await resolveYouTubeByUrl(query);
   const apiKey =
     process.env.YOUTUBE_API_KEY || configService.getConfig().apiKeys.youtubeApiKey;
+  if (oembedTrack) {
+    return { tracks: [oembedTrack], configured: Boolean(apiKey) };
+  }
+
   if (!apiKey) {
     return { tracks: [], configured: false };
   }
